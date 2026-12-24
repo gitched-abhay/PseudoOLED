@@ -28,4 +28,4 @@ Date: 2026-12-24. Machine: user's Windows laptop (Windows 11, build 26300), two 
 - Emergency shortcut pressed on the physical keyboard while the engine runs; recovery after a real crash (safe mode screen and clearing it by enabling).
 - Calibration patterns (black, white, gradient, checkerboard, before/after compare), exclusion zone drawing, settings persistence across restarts.
 - Performance targets: 30–60 fps analysis is not met (about 14 fps at 640 px on this laptop); memory after 30 minutes not measured; packaged build not measured.
-- Installer build and installed app: `npm run package` result is recorded in the ledger; if it did not run, treat packaging as unverified.
+- Installer and portable app: both built (`release/PseudoOLED-Setup-1.0.0.exe`, 126 MB; `release/PseudoOLED-Portable-1.0.0.exe`, 114 MB; unsigned). Neither was installed or launched, so the packaged app is unverified.
