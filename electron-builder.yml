@@ -1,0 +1,34 @@
+appId: dev.pseudo-oled.app
+productName: PseudoOLED
+copyright: PseudoOLED
+directories:
+  output: release
+  buildResources: assets
+files:
+  - out/**/*
+  - package.json
+extraResources:
+  - from: assets
+    to: assets
+    filter:
+      - tray.png
+      - icon.png
+      - icon.ico
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: assets/icon.ico
+  artifactName: PseudoOLED-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: PseudoOLED-Setup-${version}.${ext}
+  shortcutName: PseudoOLED
+portable:
+  artifactName: PseudoOLED-Portable-${version}.${ext}
