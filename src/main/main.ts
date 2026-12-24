@@ -475,6 +475,34 @@ async function bootstrap(): Promise<void> {
     cleanup()
   })
   if (dashboardRef === null) showDashboard()
+  startSmokeRun()
+}
+
+/**
+ * Opt-in live smoke check for development (`PSEUDO_OLED_SMOKE_MS=8000 npm start`).
+ * Turns the engine on, logs state and metrics after the given time, then stops overlays
+ * and quits. Never runs unless the environment variable is set.
+ */
+function startSmokeRun(): void {
+  const raw = process.env.PSEUDO_OLED_SMOKE_MS
+  if (!raw) return
+  const duration = Math.min(60000, Math.max(2000, Number.parseInt(raw, 10) || 0))
+  if (!duration) return
+  logger.info('smoke: scheduled', { durationMs: duration })
+  setTimeout(() => {
+    void engine?.enable()
+  }, 500)
+  setTimeout(() => {
+    logger.info('smoke: report', {
+      engine: engine?.snapshot() ?? null,
+      metrics: perf?.snapshot() ?? null,
+      appState: getAppState().engine
+    })
+    safety?.emergencyDisable('smoke')
+  }, 500 + duration)
+  setTimeout(() => {
+    app.quit()
+  }, 500 + duration + 1200)
 }
 
 app.on('second-instance', () => showDashboard())

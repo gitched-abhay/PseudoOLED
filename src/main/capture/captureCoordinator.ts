@@ -63,6 +63,8 @@ export class CaptureCoordinator {
   private readonly now: () => number
   private win: CaptureWindowLike | null = null
   private readyPromise: Promise<CaptureWindowLike> | null = null
+  private windowReady = false
+  private readyWaiters: Array<() => void> = []
   private readonly active = new Map<string, ActiveCapture>()
   private readonly handlers: { [K in keyof CaptureEvents]: Array<(payload: CaptureEvents[K]) => void> } = {
     frame: [],
@@ -169,6 +171,14 @@ export class CaptureCoordinator {
     this.emit('frame', frame)
   }
 
+  /** The hidden capture page has loaded and registered its listeners. */
+  handleCaptureReady(): void {
+    this.windowReady = true
+    const waiters = this.readyWaiters
+    this.readyWaiters = []
+    for (const waiter of waiters) waiter()
+  }
+
   handleStarted(payload: CaptureStarted): void {
     const entry = this.active.get(payload.displayId)
     if (!entry) return
@@ -194,15 +204,32 @@ export class CaptureCoordinator {
       }
     }
     this.win = null
+    this.windowReady = false
     this.readyPromise = null
+    const waiters = this.readyWaiters
+    this.readyWaiters = []
+    for (const waiter of waiters) waiter()
   }
 
   private ensureWindow(): Promise<CaptureWindowLike> {
-    if (this.win && !this.win.isDestroyed()) return Promise.resolve(this.win)
+    if (this.win && !this.win.isDestroyed()) {
+      if (this.windowReady) return Promise.resolve(this.win)
+      return this.waitForReady(this.win)
+    }
     if (this.readyPromise) return this.readyPromise
     const win = this.deps.createWindow()
     this.win = win
-    this.readyPromise = new Promise<CaptureWindowLike>((resolve) => {
+    this.windowReady = false
+    this.readyPromise = this.waitForReady(win)
+    return this.readyPromise
+  }
+
+  /**
+   * Resolve once the capture page reports that its listeners are registered (capture:ready),
+   * or after a fallback timeout so a broken page still fails loudly instead of hanging.
+   */
+  private waitForReady(win: CaptureWindowLike): Promise<CaptureWindowLike> {
+    return new Promise<CaptureWindowLike>((resolve) => {
       let settled = false
       const finish = (): void => {
         if (settled) return
@@ -210,18 +237,12 @@ export class CaptureCoordinator {
         this.readyPromise = null
         resolve(win)
       }
-      try {
-        win.webContents.once('did-finish-load', finish)
-      } catch {
-        finish()
-        return
-      }
+      this.readyWaiters.push(finish)
       const timer = setTimeout(finish, this.loadTimeoutMs)
       if (typeof timer === 'object' && timer && 'unref' in timer) {
         ;(timer as { unref(): void }).unref()
       }
     })
-    return this.readyPromise
   }
 
   private resetWatchdog(entry: ActiveCapture, timeoutMs: number = this.watchdogMs): void {

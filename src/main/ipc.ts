@@ -137,6 +137,10 @@ export function registerIpc(deps: IpcDeps, requestQuit: () => void): void {
     deps.capture.handleFrame(frame)
   })
 
+  ipcMain.on(IPC.captureReady, () => {
+    deps.capture.handleCaptureReady()
+  })
+
   ipcMain.on(IPC.captureHeartbeat, (_event, payload) => {
     const data = payload as { displayId?: unknown; captureFps?: unknown; analysisFps?: unknown } | null
     if (typeof data?.displayId !== 'string' || typeof data.captureFps !== 'number' || typeof data.analysisFps !== 'number') {
@@ -176,6 +180,7 @@ export function registerIpc(deps: IpcDeps, requestQuit: () => void): void {
 
 export function unregisterIpc(): void {
   for (const channel of INVOKE_CHANNELS) ipcMain.removeHandler(channel)
+  ipcMain.removeAllListeners(IPC.captureReady)
   ipcMain.removeAllListeners(IPC.captureFrame)
   ipcMain.removeAllListeners(IPC.captureHeartbeat)
   ipcMain.removeAllListeners(IPC.captureFault)

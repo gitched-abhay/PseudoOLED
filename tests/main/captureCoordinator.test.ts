@@ -88,8 +88,8 @@ describe('CaptureCoordinator', () => {
     const p = coord.startDisplay(D1)
     await flush()
     expect(windows).toHaveLength(1)
-    expect(windows[0].sent).toHaveLength(0) // waiting for did-finish-load
-    windows[0].completeLoad()
+    expect(windows[0].sent).toHaveLength(0) // waiting for capture:ready
+    coord.handleCaptureReady()
     await p
     expect(windows[0].sent).toHaveLength(1)
     expect(windows[0].sent[0].channel).toBe('capture:start')
@@ -107,7 +107,7 @@ describe('CaptureCoordinator', () => {
     const { coord, windows } = setup()
     const p1 = coord.startDisplay(D1)
     await flush()
-    windows[0].completeLoad()
+    coord.handleCaptureReady()
     await p1
     const p2 = coord.startDisplay(D1)
     await p2
@@ -138,7 +138,7 @@ describe('CaptureCoordinator', () => {
     const p = coord.startDisplay(D1)
     await Promise.resolve()
     await Promise.resolve()
-    windows[0]?.completeLoad()
+    coord.handleCaptureReady()
     await p
     const frames: RegionFrame[] = []
     const beats: string[] = []
@@ -162,7 +162,7 @@ describe('CaptureCoordinator', () => {
     const p = coord.startDisplay(D1)
     await Promise.resolve()
     await Promise.resolve()
-    windows[0]?.completeLoad()
+    coord.handleCaptureReady()
     await p
     coord.handleStarted({ displayId: '1', frameWidth: 1920, frameHeight: 1080 })
     vi.advanceTimersByTime(1500)
@@ -179,7 +179,7 @@ describe('CaptureCoordinator', () => {
     const p = coord.startDisplay(D1)
     await Promise.resolve()
     await Promise.resolve()
-    windows[0]?.completeLoad()
+    coord.handleCaptureReady()
     await p
     // Waiting for the first stream does not trip the 1500 ms frame watchdog.
     vi.advanceTimersByTime(5000)
@@ -199,7 +199,7 @@ describe('CaptureCoordinator', () => {
     const p = coord.startDisplay(D1)
     await Promise.resolve()
     await Promise.resolve()
-    windows[0]?.completeLoad()
+    coord.handleCaptureReady()
     await p
     vi.advanceTimersByTime(6000)
     expect(faults).toEqual(['No frames from the capture stream'])
@@ -210,7 +210,7 @@ describe('CaptureCoordinator', () => {
     const { coord, windows } = setup()
     const p1 = coord.startDisplay(D1)
     await flush()
-    windows[0].completeLoad()
+    coord.handleCaptureReady()
     await p1
     coord.refreshConfig()
     expect(windows[0].sent.at(-1)).toMatchObject({ channel: 'capture:config', payload: { displayId: '1', config: CONFIG } })

@@ -8,6 +8,7 @@ export const IPC = {
   calibrationPattern: 'calibration:pattern',
   calibrationCompare: 'calibration:compare',
 
+  captureReady: 'capture:ready',
   captureStart: 'capture:start',
   captureStop: 'capture:stop',
   captureConfig: 'capture:config',

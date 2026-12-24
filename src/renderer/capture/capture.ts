@@ -321,8 +321,20 @@ function onConfig(payload: { displayId: string; config: CaptureRuntimeConfig }):
   configureWorker(session)
 }
 
+// Chromium on Windows can leave a desktop getUserMedia call pending when a second one starts
+// at the same time. Start streams one after another: each setup runs after the previous one
+// has a live stream (or has failed).
+let startChain: Promise<void> = Promise.resolve()
+
+function enqueueStart(payload: CaptureStartPayload): void {
+  startChain = startChain.then(
+    () => startSession(payload),
+    () => startSession(payload)
+  )
+}
+
 window.pseudo.on(IPC.captureStart, (payload) => {
-  void startSession(payload as CaptureStartPayload)
+  enqueueStart(payload as CaptureStartPayload)
 })
 window.pseudo.on(IPC.captureStop, (payload) => {
   const displayId = (payload as { displayId?: string } | null)?.displayId
@@ -335,3 +347,6 @@ window.pseudo.on(IPC.captureShutdown, () => {
   for (const id of Array.from(sessions.keys())) stopSession(id)
   worker.terminate()
 })
+
+// All listeners are registered: tell main it may send capture:start now.
+window.pseudo.send(IPC.captureReady, {})
