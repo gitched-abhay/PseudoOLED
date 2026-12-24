@@ -31,6 +31,8 @@ export interface CaptureCoordinatorDeps {
   getConfig(displayId: string): CaptureRuntimeConfig
   logger?: LoggerLike
   watchdogMs?: number
+  /** Grace period for a stream to start before the first frame or heartbeat arrives. */
+  startTimeoutMs?: number
   loadTimeoutMs?: number
   now?: () => number
 }
@@ -56,6 +58,7 @@ export class CaptureCoordinator {
   private readonly deps: CaptureCoordinatorDeps
   private readonly logger: LoggerLike
   private readonly watchdogMs: number
+  private readonly startTimeoutMs: number
   private readonly loadTimeoutMs: number
   private readonly now: () => number
   private win: CaptureWindowLike | null = null
@@ -72,6 +75,7 @@ export class CaptureCoordinator {
     this.deps = deps
     this.logger = deps.logger ?? nullLogger
     this.watchdogMs = deps.watchdogMs ?? WATCHDOG_MS
+    this.startTimeoutMs = deps.startTimeoutMs ?? 6000
     this.loadTimeoutMs = deps.loadTimeoutMs ?? 4000
     this.now = deps.now ?? (() => Date.now())
   }
@@ -115,7 +119,8 @@ export class CaptureCoordinator {
       }
       const entry: ActiveCapture = { display, timer: null, startedAt: this.now() }
       this.active.set(display.id, entry)
-      this.resetWatchdog(entry)
+      // First load of the hidden capture window and getUserMedia can take a few seconds.
+      this.resetWatchdog(entry, Math.max(this.watchdogMs, this.startTimeoutMs))
       win.webContents.send(IPC.captureStart, payload)
       this.logger.info('capture: start requested', {
         displayId: display.id,
@@ -168,6 +173,8 @@ export class CaptureCoordinator {
     const entry = this.active.get(payload.displayId)
     if (!entry) return
     this.logger.info('capture: stream started', payload)
+    // Stream is up: from here on the strict frame watchdog applies.
+    this.resetWatchdog(entry)
     this.emit('started', payload)
   }
 
@@ -217,7 +224,7 @@ export class CaptureCoordinator {
     return this.readyPromise
   }
 
-  private resetWatchdog(entry: ActiveCapture): void {
+  private resetWatchdog(entry: ActiveCapture, timeoutMs: number = this.watchdogMs): void {
     if (entry.timer) clearTimeout(entry.timer)
     const displayId = entry.display.id
     entry.timer = setTimeout(() => {
@@ -225,7 +232,7 @@ export class CaptureCoordinator {
       this.logger.warn('capture: watchdog expired (no frames or heartbeat)', { displayId })
       this.stopDisplay(displayId)
       this.emitFault(displayId, 'No frames from the capture stream')
-    }, this.watchdogMs)
+    }, timeoutMs)
     if (typeof entry.timer === 'object' && entry.timer && 'unref' in entry.timer) {
       ;(entry.timer as { unref(): void }).unref()
     }

@@ -250,12 +250,16 @@ describe('EngineController', () => {
   it('disables overlays for a display on repeated feedback suspicion, then faults after three', async () => {
     const t = setup({ selectedDisplayIds: ['1'] })
     await t.engine.enable()
-    const suspect = { overlayAreaRatio: 0.95, meanLuma: 120, frameHash: 7 }
-    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 1, suspect))
+    // Baseline frame: bright content, no overlays on screen yet.
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 1, { overlayAreaRatio: 0.2, meanLuma: 120, frameHash: 1 }))
+    expect(t.engine.snapshot().state).toBe('running')
+    // Overlays are on and the captured frame collapses to near black across the display.
+    const suspect = { overlayAreaRatio: 0.95, meanLuma: 4, frameHash: 7 }
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 2, suspect))
     expect(t.engine.snapshot().state).toBe('running')
     expect(t.synced.at(-1)?.frame.rectsDip).toEqual([])
-    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 2, suspect))
     t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 3, suspect))
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 4, suspect))
     expect(t.engine.snapshot().state).toBe('fault')
     expect(t.engine.snapshot().reason).toContain('feedback loop')
   })
@@ -263,12 +267,25 @@ describe('EngineController', () => {
   it('a good frame resets the feedback streak', async () => {
     const t = setup({ selectedDisplayIds: ['1'] })
     await t.engine.enable()
-    const suspect = { overlayAreaRatio: 0.95, meanLuma: 120, frameHash: 7 }
-    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 1, suspect))
-    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 2))
-    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 3, suspect))
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 1, { overlayAreaRatio: 0.2, meanLuma: 120, frameHash: 1 }))
+    const suspect = { overlayAreaRatio: 0.95, meanLuma: 4, frameHash: 7 }
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 2, suspect))
+    // Normal frame: luma is back, the streak ends.
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 3, { overlayAreaRatio: 0.2, meanLuma: 110, frameHash: 8 }))
     t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 4, suspect))
+    t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], 5, suspect))
     expect(t.engine.snapshot().state).toBe('running')
+  })
+
+  it('does not fault a dark-themed page that keeps its normal luma', async () => {
+    const t = setup({ selectedDisplayIds: ['1'] })
+    await t.engine.enable()
+    const darkPage = { overlayAreaRatio: 0.93, meanLuma: 27, frameHash: 3 }
+    for (let i = 1; i <= 6; i++) {
+      t.engine.onRegionFrame(frame('1', [region(1, 0, 0, 100, 100)], i, darkPage))
+    }
+    expect(t.engine.snapshot().state).toBe('running')
+    expect(t.synced.at(-1)?.frame.rectsDip).not.toEqual([])
   })
 
   it('safe mode keeps the engine in safe state until the user enables it', async () => {

@@ -164,10 +164,46 @@ describe('CaptureCoordinator', () => {
     await Promise.resolve()
     windows[0]?.completeLoad()
     await p
+    coord.handleStarted({ displayId: '1', frameWidth: 1920, frameHeight: 1080 })
     vi.advanceTimersByTime(1500)
     expect(faults).toEqual(['No frames from the capture stream'])
     expect(coord.activeDisplays()).toEqual([])
     expect(windows[0].sent.at(-1)?.channel).toBe('capture:stop')
+  })
+
+  it('allows a longer grace period for the stream to start, then uses the strict watchdog', async () => {
+    vi.useFakeTimers()
+    const { coord, windows } = setup()
+    const faults: string[] = []
+    coord.on('fault', (f) => faults.push(f.message))
+    const p = coord.startDisplay(D1)
+    await Promise.resolve()
+    await Promise.resolve()
+    windows[0]?.completeLoad()
+    await p
+    // Waiting for the first stream does not trip the 1500 ms frame watchdog.
+    vi.advanceTimersByTime(5000)
+    expect(faults).toEqual([])
+    expect(coord.activeDisplays()).toEqual(['1'])
+    coord.handleStarted({ displayId: '1', frameWidth: 1920, frameHeight: 1080 })
+    vi.advanceTimersByTime(1500)
+    expect(faults).toEqual(['No frames from the capture stream'])
+    expect(coord.activeDisplays()).toEqual([])
+  })
+
+  it('faults when the stream never starts within the grace period', async () => {
+    vi.useFakeTimers()
+    const { coord, windows } = setup()
+    const faults: string[] = []
+    coord.on('fault', (f) => faults.push(f.message))
+    const p = coord.startDisplay(D1)
+    await Promise.resolve()
+    await Promise.resolve()
+    windows[0]?.completeLoad()
+    await p
+    vi.advanceTimersByTime(6000)
+    expect(faults).toEqual(['No frames from the capture stream'])
+    expect(coord.activeDisplays()).toEqual([])
   })
 
   it('stopAll sends capture:stop and refreshConfig pushes config', async () => {
