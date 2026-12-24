@@ -89,6 +89,33 @@ export interface ExclusionZone {
   rectDip: Rect
 }
 
+export interface CaptureRuntimeConfig {
+  detection: DetectionConfig
+  analysisFps: number
+  analysisLongestEdge: number
+  lowResourceMode: boolean
+}
+
+export interface CaptureStartPayload {
+  displayId: string
+  sourceId: string
+  physical: Size
+  boundsDip: Rect
+  config: CaptureRuntimeConfig
+}
+
+export interface CaptureHeartbeat {
+  displayId: string
+  captureFps: number
+  analysisFps: number
+}
+
+export interface CaptureStarted {
+  displayId: string
+  frameWidth: number
+  frameHeight: number
+}
+
 export type OverlayMode = 'fill' | 'boundary'
 
 export interface OverlayFrame {
@@ -98,6 +125,8 @@ export interface OverlayFrame {
   opacity: number
   mode: OverlayMode
   tsMs: number
+  /** False in low-resource mode or when reduced motion is requested. */
+  animate?: boolean
 }
 
 export interface Settings {
