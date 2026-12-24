@@ -2,9 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:; connect-src 'self' blob: mediastream: ws: http://localhost:*"
+    />
     <title>PseudoOLED capture</title>
   </head>
-  <body>
+  <body style="margin: 0; background: #000">
     <script type="module" src="./capture/capture.ts"></script>
   </body>
 </html>

@@ -241,6 +241,10 @@ export class EngineController {
     else this.measurementTargets.delete(displayId)
   }
 
+  clearMeasurementTargets(): void {
+    this.measurementTargets.clear()
+  }
+
   /** Called by the IPC layer when settings change while the engine runs. */
   onSettingsChanged(): void {
     if (this.state !== 'running') return

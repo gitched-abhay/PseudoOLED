@@ -1,6 +1,7 @@
 export const IPC = {
   appGetState: 'app:getState',
   appOpenLogs: 'app:openLogs',
+  appShutdown: 'app:shutdown',
   settingsUpdate: 'settings:update',
   settingsReset: 'settings:reset',
   engineSet: 'engine:set',
